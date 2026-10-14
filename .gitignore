@@ -6,9 +6,12 @@
 /settings.tmp.json
 /settings.tmp.json.*
 /locales/translations.js.tmp
-/.env
 /.LASTDEPLOY
 node_modules
 bin/templates
 bin/locales
 /tsbuild
+/serve
+/e2e/node_modules
+/e2e/results
+config.bat

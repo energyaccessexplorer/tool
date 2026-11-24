@@ -21,6 +21,10 @@ import {
 } from './area-scores.ts';
 
 import {
+	range_supported,
+} from './raster-range.ts';
+
+import {
 	and,
 	ce,
 	has,
@@ -238,7 +242,7 @@ function raster_shared() {
 };
 
 export function raster() {
-	async function run_it(blob) {
+	async function run_it() {
 		function draw(overrideid) {
 			const r = this.raster;
 
@@ -272,9 +276,8 @@ export function raster() {
 			});
 		};
 
-		if (!maybe(this.raster, 'data')) {
-			const tiff = await GeoTIFF.fromBlob(blob);
-			const image = await tiff.getImage();
+	async function read_tiff(tiff) {
+		const image = await tiff.getImage();
 
 			// Multi-band contract: band 1 = near (display), band 2 = area-weighted
 			// sum, band 3 = area-weighted average. Only a file with three bands HAS
@@ -293,7 +296,31 @@ export function raster() {
 			const pool = await decoder_pool();
 			if (pool) options.pool = pool;
 
-			const rasters = await image.readRasters(options);
+		const rasters = await image.readRasters(options);
+		return { tiff, image, rasters, own_band, has_bands };
+	}
+
+	async function from_blob(endpoint) {
+		const blob = await fetchcheck.call(this, endpoint, "TIFF").then(r => r.blob());
+		return read_tiff.call(this, await GeoTIFF.fromBlob(blob));
+	}
+
+	if (!maybe(this.raster, 'data')) {
+		const endpoint = this.raster.endpoint;
+		let loaded;
+
+		if (await range_supported(endpoint)) {
+			try {
+				loaded = await read_tiff.call(this, await GeoTIFF.fromUrl(endpoint));
+			} catch (err) {
+				console.warn(`geotiff: range read failed for ${endpoint}; downloading the whole file`, err);
+				loaded = await from_blob.call(this, endpoint);
+			}
+		} else {
+			loaded = await from_blob.call(this, endpoint);
+		}
+
+		const { tiff, image, rasters, own_band, has_bands } = loaded;
 
 			this.raster.data = rasters[0];
 
@@ -350,11 +377,7 @@ OUTLINE: ${OUTLINE.raster.width} × ${OUTLINE.raster.height}`);
 		}
 	};
 
-	let t;
-	if (maybe(this.raster, 'data')) t = Whatever;
-	else t = fetchcheck.call(this, this.raster.endpoint, "TIFF").then(r => r.blob());
-
-	return t.then(b => run_it.call(this, b));
+	return run_it.call(this);
 };
 
 function geojson() {

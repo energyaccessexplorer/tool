@@ -65,6 +65,10 @@ import {
 } from './analysis.ts';
 
 import {
+	range_supported,
+} from './raster-range.ts';
+
+import {
 	lines_update as timeline_lines_update,
 } from './timeline.js';
 
@@ -567,10 +571,14 @@ function warm_population() {
 	(window.requestIdleCallback || setTimeout)(() => {
 		if (controller.signal.aborted) return unsubscribe();
 
-		fetch(url, { "signal": controller.signal })
-			.then(res => res.arrayBuffer())
-			.catch(() => {})
-			.finally(unsubscribe);
+		range_supported(url).then(supported => {
+			if (supported || controller.signal.aborted) return unsubscribe();
+
+			fetch(url, { "signal": controller.signal })
+				.then(res => res.arrayBuffer())
+				.catch(() => {})
+				.finally(unsubscribe);
+		});
 	});
 };
 

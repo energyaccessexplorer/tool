@@ -308,7 +308,7 @@ export async function init() {
 
 			const _name = co.name.replace(new RegExp("\\ ?\\(?(" + ENV.join('|') + ")\\)?", "i"), '');
 
-			fetch(`${EAE['settings'].world}/countries?select=flag&or=(names->>official.eq."${_name}",name.eq."${_name}")`)
+			fetch(`${EAE['settings'].world}/countries?select=flag&or=(names->>official.eq."${_name}",name.eq."${_name}")`, { "headers": { "apikey": EAE['settings'].supabase_anon_key } })
 				.then(r => r.json())
 				.then(r => {
 					const data = r[0];

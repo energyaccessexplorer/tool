@@ -67,6 +67,17 @@ export async function load(x,y) {
 	MAPBOX.getSource(d.id).setData(DST.get(d.id).vectors.data);
 };
 
+export function highlight() {
+	if (!resultscontainer) return;
+
+	const tier = STATE.divtier ?? 0;
+	const subdiv = STATE.subdiv ?? 0;
+
+	resultscontainer.querySelectorAll('details[data-divtier], div[data-divtier]').forEach(x => {
+		x.classList.toggle('selected', and(+x.dataset.divtier === tier, +x.dataset.subdiv === subdiv));
+	});
+};
+
 export async function init() {
 	const panel = qs('#geographies.search-panel');
 	input = ce('input', null, { "id": 'geographies-search', "autocomplete": 'off', "class": 'search-input' });
@@ -100,6 +111,7 @@ export async function init() {
 	d.setAttribute('open', '');
 
 	resultscontainer.replaceChildren(d);
+	highlight();
 
 	all = resultscontainer.querySelectorAll('summary,div');
 	details = resultscontainer.querySelectorAll('details');
@@ -129,6 +141,8 @@ function tree($) {
 		const s = ce('summary', title);
 		const d = ce('details', s);
 		d.subdiv = y;
+		d.dataset.divtier = j;
+		d.dataset.subdiv = y;
 		s.onclick = _ => {
 			const t = d.getAttribute('open') === null;
 
@@ -145,6 +159,8 @@ function tree($) {
 
 			else if (branch[i] === 1) {
 				const x = ce('div', divisions[j+1].csv.table[i]);
+				x.dataset.divtier = j+1;
+				x.dataset.subdiv = i;
 
 				x.onclick = _ => {
 					STATE.divtier = j+1;
@@ -167,6 +183,7 @@ function tree($) {
 		STATE.subdiv = 0;
 	};
 	t.subdiv = 0;
+	t.dataset.subdiv = 0;
 
 	return t;
 };

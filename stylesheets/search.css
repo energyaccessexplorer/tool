@@ -85,6 +85,11 @@ details div {
   padding: 0.5em 1.5em;
 }
 
+#geographies details.selected > summary,
+#geographies details div.selected {
+  font-weight: bold;
+}
+
 .search-results .matches {
   background-color: rgba(0,0,0,0.1);
 }

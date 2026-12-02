@@ -585,8 +585,7 @@ export function init() {
 
 		STATE.datasets.filter(x => !x.cannot_deactivate(false)).forEach(x => x.visibility(visible));
 
-		qs('span', this).innerText = t(window.LOCALE, visible ? 'left_panel.cards.hide_all' : 'left_panel.cards.show_all');
-		qs('i', this).className = visible ? 'bi-eye-slash-fill' : 'bi-eye-fill';
+		render_buttons();
 	};
 
 	const reset_all = function() {
@@ -615,8 +614,7 @@ export function init() {
 
 		STATE.datasets.forEach(d => d.card.toggle_settings(!collapsed));
 
-		qs('span', this).innerText = t(window.LOCALE, collapsed ? 'left_panel.cards.expand_all' : 'left_panel.cards.collapse_all');
-		qs('i', this).className = collapsed ? 'bi-arrows-angle-expand' : 'bi-arrows-angle-contract';
+		render_buttons();
 	};
 
 	bind(qs('#cards #cards-buttons'), {
@@ -647,19 +645,29 @@ timeline_subscribe(() => {
 	STATE.datasets.map(d => d.card).filter(Boolean).forEach(c => c.bind());
 });
 
-registerUIUpdater(() => {
-	const buttons = qs('#cards #cards-buttons');
-	if (!buttons) return;
+// Labels are clamped by CSS, so the title carries the full text.
+function render_button(name, icon, key) {
+	const button = qs(`#cards-buttons [name=${name}]`);
+	if (!button) return;
 
-	// Button order is fixed in views/a.tmpl: visible_all, reset_all, expand_all, remove_all.
-	const visible_span = buttons.children[0]?.querySelector('span');
-	if (visible_span)
-		visible_span.innerText = t(window.LOCALE, visible ? 'left_panel.cards.hide_all' : 'left_panel.cards.show_all');
+	const label = t(window.LOCALE, key);
 
-	const expand_span = buttons.children[2]?.querySelector('span');
-	if (expand_span)
-		expand_span.innerText = t(window.LOCALE, collapsed ? 'left_panel.cards.expand_all' : 'left_panel.cards.collapse_all');
-});
+	qs('i', button).className = icon;
+	qs('span', button).innerText = label;
+	button.title = label;
+};
+
+function render_buttons() {
+	render_button('visible_all',
+		visible ? 'bi-eye-slash-fill' : 'bi-eye-fill',
+		visible ? 'left_panel.cards.hide_all' : 'left_panel.cards.show_all');
+
+	render_button('expand_all',
+		collapsed ? 'bi bi-arrows-angle-expand' : 'bi bi-arrows-angle-contract',
+		collapsed ? 'left_panel.cards.expand_all' : 'left_panel.cards.collapse_all');
+};
+
+registerUIUpdater(render_buttons);
 
 function settings(_, button, value) {
 	if (value === null || value === undefined) {
@@ -770,6 +778,8 @@ export default class dscard extends HTMLElement {
 
 	discover() {
 		left_panel('cards');
+
+		qs('#cards').style.scrollPaddingTop = qs('#cards-header').offsetHeight + 'px';
 		this.scrollIntoView();
 	};
 

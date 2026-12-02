@@ -467,22 +467,27 @@ function firstAddModal(): void {
 
 // Green stepped slider with a dot per available year: filled dots mark years
 // at or before the current one, unfilled dots mark years still ahead.
+// Horizontal positions are percentages so the slider stretches to the panel's
+// width at a fixed height; the handle overflows the ends into the container's
+// padding.
 function buildYearSlider(
 	container: Element,
 	years: readonly number[],
 	pick: (i: number) => void,
 ): { render(i: number): void } {
-	const width = 220;
 	const height = 34;
-	const margin = 10;
 	const trackY = 20;
 
-	const svg = d3.create('svg').attr('viewBox', [0, 0, width, height]).attr('width', '100%');
+	const svg = d3.create('svg')
+		.attr('width', '100%')
+		.attr('height', height)
+		.style('overflow', 'visible');
 
-	const x = d3.scalePoint().domain(d3.range(years.length)).range([margin, width - margin]);
+	const x = d3.scalePoint().domain(d3.range(years.length)).range([0, 100]);
+	const pct = (i: number): string => `${x(i)}%`;
 
 	svg.append('line')
-		.attr('x1', margin).attr('x2', width - margin)
+		.attr('x1', '0%').attr('x2', '100%')
 		.attr('y1', trackY).attr('y2', trackY)
 		.attr('stroke', '#D9D9D9').attr('stroke-width', 4).attr('stroke-linecap', 'round');
 
@@ -493,7 +498,7 @@ function buildYearSlider(
 	const dots = svg.append('g').selectAll('circle')
 		.data(d3.range(years.length))
 		.join('circle')
-		.attr('cx', d => x(d))
+		.attr('cx', pct)
 		.attr('cy', trackY)
 		.attr('r', 2.5);
 
@@ -504,7 +509,7 @@ function buildYearSlider(
 	svg.append('g').selectAll('circle')
 		.data(d3.range(years.length))
 		.join('circle')
-		.attr('cx', d => x(d))
+		.attr('cx', pct)
 		.attr('cy', trackY)
 		.attr('r', 11)
 		.attr('fill', 'transparent')
@@ -513,9 +518,8 @@ function buildYearSlider(
 
 	const label = svg.append('text')
 		.attr('y', 9)
-		.attr('text-anchor', 'middle')
 		.attr('font-weight', 700)
-		.attr('font-size', 11)
+		.attr('font-size', 12)
 		.attr('fill', '#1A1919');
 
 	const handle = svg.append('circle')
@@ -527,19 +531,23 @@ function buildYearSlider(
 		.style('cursor', 'grab');
 
 	function nearestIndex(px: number): number {
+		const at = px / ((svg.node() as SVGSVGElement).getBoundingClientRect().width || 1) * 100;
+
 		let closest = 0, closestDist = Infinity;
 		for (let i = 0; i < years.length; i++) {
-			const d = Math.abs(x(i) - px);
+			const d = Math.abs((x(i) ?? 0) - at);
 			if (d < closestDist) { closestDist = d; closest = i; }
 		}
 		return closest;
 	};
 
 	function render(i: number): void {
-		filled.attr('x1', margin).attr('x2', x(i));
+		const anchor = i === 0 ? 'start' : i === years.length - 1 ? 'end' : 'middle';
+
+		filled.attr('x1', '0%').attr('x2', pct(i));
 		dots.attr('fill', d => d <= i ? '#FFFFFF' : '#B0B0B0');
-		handle.attr('cx', x(i));
-		label.attr('x', Math.max(margin + 14, Math.min(width - margin - 14, x(i)))).text(years[i]);
+		handle.attr('cx', pct(i));
+		label.attr('x', pct(i)).attr('text-anchor', anchor).text(years[i]);
 	};
 
 	handle.call(d3.drag().on('drag', () => pick(nearestIndex(d3.event.x))));

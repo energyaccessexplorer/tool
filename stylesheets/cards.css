@@ -1,3 +1,17 @@
+#cards {
+  overflow-y: auto;
+}
+
+#cards > * {
+  flex: none;
+}
+
+#cards #cards-list {
+  flex: 1 0 auto;
+  height: auto;
+  overflow: visible;
+}
+
 #cards-list {
   margin: 0;
   padding: 0;
@@ -7,11 +21,27 @@
   background-color: #F7F7F7;
 }
 
+#cards-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: #F7F7F7;
+  border-bottom: 1px solid lightgray;
+}
+
+#cards-header > h4 {
+  margin: 0.6em 1em 0;
+}
+
+#cards-header > panel-section {
+  margin: 0 0.5em 1em;
+}
+
 #cards-buttons {
   display: flex;
-  flex-flow: row wrap;
   justify-content: space-between;
-  padding: 0.5em;
+  gap: 0.25em;
+  padding: 1.1em 0.75em 1em;
 }
 
 #eae-info-button,
@@ -20,4 +50,24 @@
   color: var(--the-color);
   border: 1px solid lightgray;
   margin: 0.25em 0.25em;
+}
+
+#cards-buttons button {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0;
+  padding: 0.3em 0.5em;
+  white-space: nowrap;
+}
+
+#cards-buttons button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#cards-buttons button.danger {
+  color: #c30000;
 }

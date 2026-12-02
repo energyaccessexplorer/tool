@@ -44,14 +44,15 @@
 
       <div id="left-panel" style="display: none;">
         <div id="cards" class="search-panel">
-          <div id="output-widget">
-            <h4>
-              <span data-t="left_panel.output.generate_analysis">Generate Analysis</span>
+          <details id="output-widget" open>
+            <summary>
+              <h4 data-t="left_panel.output.generate_analysis">Generate Analysis</h4>
               <button id="eae-info-button">
                 <i class="bi-info-circle"></i>
                 <span data-t="left_panel.cards.card.about_button">About</span>
               </button>
-            </h4>
+              <i class="bi bi-chevron-down"></i>
+            </summary>
 
             <div id="selects">
               <div>
@@ -92,51 +93,58 @@
                 <span data-t="timeline.filters.enabled_label">Show input data layers that meet all filter criteria.</span>
               </label>
             </div>
-          </div>
+          </details>
 
-          <h4 data-t="left_panel.cards.title">Active Data Layers</h4>
+          <div id="cards-header">
+            <h4 data-t="left_panel.cards.title">Active Data Layers</h4>
 
-          <div id="cards-buttons">
-            <button bind-listen="click"
-                    bind-func="visible_all">
-              <i class="bi-eye-slash-fill"></i>
-              <span data-t="left_panel.cards.hide_all">Hide all layers</span>
-            </button>
+            <div id="cards-buttons">
+              <button bind-listen="click"
+                      bind-func="visible_all"
+                      name="visible_all"
+                      data-t-title="left_panel.cards.hide_all">
+                <i class="bi-eye-slash-fill"></i>
+                <span data-t="left_panel.cards.hide_all">Hide all layers</span>
+              </button>
 
-            <button bind-listen="click"
-                    bind-func="reset_all">
-              <i class="bi bi-arrow-repeat"></i>
-              <span data-t="left_panel.cards.reset_all">Reset all settings</span>
-            </button>
+              <button bind-listen="click"
+                      bind-func="reset_all"
+                      data-t-title="left_panel.cards.reset_all">
+                <i class="bi bi-arrow-repeat"></i>
+                <span data-t="left_panel.cards.reset_all">Reset all settings</span>
+              </button>
 
-            <button bind-listen="click"
-                    bind-func="expand_all">
-              <i class="bi bi-arrows-angle-expand"></i>
-              <span data-t="left_panel.cards.expand_all">Expand all settings</span>
-            </button>
+              <button bind-listen="click"
+                      bind-func="expand_all"
+                      name="expand_all"
+                      data-t-title="left_panel.cards.expand_all">
+                <i class="bi bi-arrows-angle-expand"></i>
+                <span data-t="left_panel.cards.expand_all">Expand all settings</span>
+              </button>
 
-            <button bind-listen="click"
-                    bind-func="remove_all">
-              <span style="color: #c30000;">
+              <button bind-listen="click"
+                      bind-func="remove_all"
+                      data-t-title="left_panel.cards.remove_all"
+                      class="danger">
                 <i class="bi-x-lg"></i>
                 <span data-t="left_panel.cards.remove_all">Remove all layers</span>
-              </span>
-            </button>
-          </div>
-
-          <panel-section id="timeline-year-control-section" class="timeline-year-control" style="display: none;">
-            <h2 slot="title" data-t="timeline.year_control.title">Select year for timeline data</h2>
-            <div slot="actions">
-              <button type="button" class="button-icon button-info button-about">
-                <span data-t="left_panel.cards.card.about_button">About</span>
-                <i class="bi bi-info-circle"></i>
               </button>
             </div>
-            <div class="timeline-year-control-body">
-              <select id="timeline-year-select"></select>
-              <div id="timeline-year-slider"></div>
-            </div>
-          </panel-section>
+
+            <panel-section id="timeline-year-control-section" class="timeline-year-control" style="display: none;">
+              <h2 slot="title" data-t="timeline.year_control.title">Select year for timeline data</h2>
+              <div slot="actions">
+                <button type="button" class="button-icon button-info button-about">
+                  <span data-t="left_panel.cards.card.about_button">About</span>
+                  <i class="bi bi-info-circle"></i>
+                </button>
+              </div>
+              <div class="timeline-year-control-body">
+                <select id="timeline-year-select"></select>
+                <div id="timeline-year-slider"></div>
+              </div>
+            </panel-section>
+          </div>
 
           <div id="cards-list" class="search-results"></div>
         </div>

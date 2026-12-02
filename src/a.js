@@ -40,6 +40,7 @@ import {
 import {
 	init as geographiessearch_init,
 	load as geographiessearch_load,
+	highlight as geographiessearch_highlight,
 } from './geographies-search.js';
 
 import {
@@ -518,6 +519,7 @@ async function reload(k,v) {
 
 	if (or(k === "subdiv", k === "divtier")) {
 		geographiessearch_load(STATE.divtier, STATE.subdiv);
+		geographiessearch_highlight();
 	}
 
 	const {index, variant} = STATE;

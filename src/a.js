@@ -1,6 +1,7 @@
 import {
 	vectors_csv as parse_vectors_csv,
 	raster_timeline as parse_raster_timeline,
+	raster_fetch,
 } from './parse.js';
 
 import {
@@ -63,10 +64,6 @@ import {
 	plot_active as analysis_plot_active,
 	criteria_mask,
 } from './analysis.ts';
-
-import {
-	range_supported,
-} from './raster-range.ts';
 
 import {
 	lines_update as timeline_lines_update,
@@ -544,24 +541,27 @@ async function init_4() {
 	warm_population();
 };
 
-// The summary reads the population raster at the first analysis. Fetching it
-// into the HTTP cache while the user picks a layer keeps it off that
-// analysis's critical path, with no loading state and no decode. The URL
-// must match parse.js's fetch() for the cache to hit.
+// The summary reads the population raster at the first analysis. Fetching its
+// bands while the user picks a layer keeps them off that analysis's critical
+// path, with no loading state and no decode; parse.js's raster() decodes what
+// was fetched.
 //
 // It gives way to the layer the user turns on: both would share the
-// connection, delaying the one the user asked for.
+// connection, delaying the one the user asked for. Once raster() has taken the
+// fetch, that load waits on it, so it runs to the end.
 function warm_population() {
 	const ds = DST.get('population-density');
 	const r = ds?.raster;
 
-	if (!r?.endpoint || r.data || navigator.connection?.saveData) return;
+	if (!r?.endpoint || r.data || r.fetched || navigator.connection?.saveData) return;
 	if (STATE.datasets.some(d => d !== OUTLINE)) return;
 
-	const url = r.endpoint.match(/^(blob:)?http/) ? r.endpoint : EAE['settings'].storage + r.endpoint;
 	const controller = new AbortController();
+	let fetched;
 
 	const unsubscribe = loading_subscribe(s => {
+		if (fetched && r.fetched !== fetched) return unsubscribe();
+
 		const layer = Object.entries(s.datasets)
 			.some(([id, e]) => layer_loading(e) && id !== ds.id && id !== OUTLINE.id);
 
@@ -569,16 +569,10 @@ function warm_population() {
 	});
 
 	(window.requestIdleCallback || setTimeout)(() => {
-		if (controller.signal.aborted) return unsubscribe();
+		if (controller.signal.aborted || loading_cell().state.datasets[ds.id]) return unsubscribe();
 
-		range_supported(url).then(supported => {
-			if (supported || controller.signal.aborted) return unsubscribe();
-
-			fetch(url, { "signal": controller.signal })
-				.then(res => res.arrayBuffer())
-				.catch(() => {})
-				.finally(unsubscribe);
-		});
+		fetched = r.fetched = raster_fetch.call(ds, controller.signal);
+		fetched.catch(() => {}).finally(unsubscribe);
 	});
 };
 

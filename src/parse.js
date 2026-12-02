@@ -21,7 +21,8 @@ import {
 } from './area-scores.ts';
 
 import {
-	range_supported,
+	band_spans,
+	open_ranged,
 } from './raster-range.ts';
 
 import {
@@ -41,9 +42,12 @@ import {
 // there, where the requirement actually lives. Gating the fetch here put every
 // dataset download behind the style load — and behind a timer the browser
 // throttles while the tab is hidden.
+function storage_url(endpoint) {
+	return endpoint.match(/^(blob:)?http/) ? endpoint : EAE['settings'].storage + endpoint;
+};
+
 async function fetchcheck(endpoint, format) {
-	if (endpoint.match(/^(blob:)?http/)) ;
-	else endpoint = EAE['settings'].storage + endpoint;
+	endpoint = storage_url(endpoint);
 
 	return fetch_unstalled(endpoint)
 		.catch(_ => {
@@ -241,6 +245,53 @@ function raster_shared() {
 		|| Array.from(DST.values()).some(d => d.config?.hosts?.includes(this.id));
 };
 
+// Multi-band contract: band 1 = near (display), band 2 = area-weighted sum,
+// band 3 = area-weighted average. Only a file with three bands HAS aggregation
+// bands: a two-band data+Alpha raster would otherwise hand its alpha channel
+// to `sum`, and a SUM-aggregated dataset would then aggregate transparency as
+// if it were the data. Everything else -- legacy single-band included -- falls
+// back to band 1.
+//
+// Each band costs a fetch and a full decode, so a raster only this dataset
+// reads takes just near plus the band aggregation_band() will read: null
+// means every band.
+function raster_own_band(count) {
+	return (count >= 3 && !raster_shared.call(this)) ? aggregation_band_key(this) : null;
+};
+
+function own_samples(own_band) {
+	return [...new Set([0, band_samples[own_band]])];
+};
+
+// Fetches what raster() decodes, nothing decoded yet: over ranges just the
+// bands this dataset reads, otherwise the whole file.
+export async function raster_fetch(signal) {
+	const url = storage_url(this.raster.endpoint);
+
+	try {
+		const opened = await open_ranged(url, signal);
+		if (opened.whole) return GeoTIFF.fromArrayBuffer(opened.whole);
+
+		const tiff = await GeoTIFF.GeoTIFF.fromSource(opened.source);
+		const image = await tiff.getImage();
+		const count = image.getSamplesPerPixel();
+		const own_band = raster_own_band.call(this, count);
+		const spans = band_spans(image.fileDirectory, own_band ? own_samples(own_band) : [...Array(count).keys()]);
+
+		if (spans) {
+			await Promise.all(spans.map(s => opened.source.load(s, signal)));
+			return tiff;
+		}
+	} catch (err) {
+		if (signal?.aborted) throw err;
+		console.warn(`geotiff: range read failed for ${url}; downloading the whole file`, err);
+	}
+
+	const blob = await fetchcheck.call(this, url, "TIFF").then(r => r.blob());
+
+	return GeoTIFF.fromBlob(blob);
+};
+
 export function raster() {
 	async function run_it() {
 		function draw(overrideid) {
@@ -276,51 +327,22 @@ export function raster() {
 			});
 		};
 
-	async function read_tiff(tiff) {
-		const image = await tiff.getImage();
+		if (!maybe(this.raster, 'data')) {
+			const fetched = this.raster.fetched;
+			delete this.raster.fetched;
 
-			// Multi-band contract: band 1 = near (display), band 2 = area-weighted
-			// sum, band 3 = area-weighted average. Only a file with three bands HAS
-			// aggregation bands: a two-band data+Alpha raster would otherwise hand
-			// its alpha channel to `sum`, and a SUM-aggregated dataset would then
-			// aggregate transparency as if it were the data. Everything else --
-			// legacy single-band included -- falls back to band 1.
-			//
-			// Each band costs a full decode, so a raster only this dataset reads
-			// decodes just near plus the band aggregation_band() will read.
+			const tiff = (await fetched?.catch(() => null)) ?? await raster_fetch.call(this);
+			const image = await tiff.getImage();
+
 			const has_bands = image.getSamplesPerPixel() >= 3;
-			const own_band = (has_bands && !raster_shared.call(this)) ? aggregation_band_key(this) : null;
+			const own_band = raster_own_band.call(this, image.getSamplesPerPixel());
 
-			const options = own_band ? { "samples": [...new Set([0, band_samples[own_band]])] } : {};
+			const options = own_band ? { "samples": own_samples(own_band) } : {};
 
 			const pool = await decoder_pool();
 			if (pool) options.pool = pool;
 
-		const rasters = await image.readRasters(options);
-		return { tiff, image, rasters, own_band, has_bands };
-	}
-
-	async function from_blob(endpoint) {
-		const blob = await fetchcheck.call(this, endpoint, "TIFF").then(r => r.blob());
-		return read_tiff.call(this, await GeoTIFF.fromBlob(blob));
-	}
-
-	if (!maybe(this.raster, 'data')) {
-		const endpoint = this.raster.endpoint;
-		let loaded;
-
-		if (await range_supported(endpoint)) {
-			try {
-				loaded = await read_tiff.call(this, await GeoTIFF.fromUrl(endpoint));
-			} catch (err) {
-				console.warn(`geotiff: range read failed for ${endpoint}; downloading the whole file`, err);
-				loaded = await from_blob.call(this, endpoint);
-			}
-		} else {
-			loaded = await from_blob.call(this, endpoint);
-		}
-
-		const { tiff, image, rasters, own_band, has_bands } = loaded;
+			const rasters = await image.readRasters(options);
 
 			this.raster.data = rasters[0];
 

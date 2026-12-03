@@ -175,6 +175,7 @@ build-a:
 		${JS}/points-loading.js \
 		${JS}/ds.js \
 		${JS}/parse.js \
+		${JS}/raster-range.js \
 		${JS}/output-widget.js \
 		${JS}/right-panel-graphs.js \
 		${JS}/right-panel-tabs.js \

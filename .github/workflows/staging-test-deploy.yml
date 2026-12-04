@@ -54,14 +54,14 @@ jobs:
           port:     ${{ secrets.PR_DEPLOY_PORT }}
           key:      ${{ secrets.PR_DEPLOY_KEY }}
           script:   |
-            mkdir -p ${{ secrets.PR_DEPLOY_PATH }}/main/tool
+            mkdir -p ${{ secrets.PR_DEPLOY_PATH }}/tool
 
       - name: Deploy the thing
         uses: burnett01/rsync-deployments@7.1.0
         with:
           switches: --recursive --verbose
           path: dist/
-          remote_path: ${{ secrets.PR_DEPLOY_PATH }}/main/tool/
+          remote_path: ${{ secrets.PR_DEPLOY_PATH }}/tool/
           remote_host: ${{ secrets.PR_DEPLOY_HOST }}
           remote_port: ${{ secrets.PR_DEPLOY_PORT }}
           remote_user: ${{ secrets.PR_DEPLOY_USER }}

@@ -78,7 +78,9 @@ jobs:
             id
             stat -c '%U:%G %a %s %y %n' ${{ secrets.PR_DEPLOY_PATH }}/tool/a/main.js ${{ secrets.PR_DEPLOY_PATH }}/tool/a/parse.js
             sha256sum ${{ secrets.PR_DEPLOY_PATH }}/tool/a/main.js ${{ secrets.PR_DEPLOY_PATH }}/tool/a/parse.js
-            grep -R -E 'open_file_cache|proxy_cache' /etc/nginx 2>/dev/null || true
+            sudo nginx -T 2>&1 | grep -E 'server_name|listen|root|alias|proxy_pass|open_file_cache|proxy_cache' | head -160
+            sudo find /var/www /home /srv -type f -name main.js -size 98498c -print -exec sha256sum {} \; 2>/dev/null | head -20
+            sudo ss -ltnp | head -30
 
       # A green deploy means the served bytes match this build, not merely that
       # rsync exited 0. Query-bust so a cached old file cannot satisfy the gate.

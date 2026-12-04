@@ -59,10 +59,22 @@ jobs:
       - name: Deploy the thing
         uses: burnett01/rsync-deployments@7.1.0
         with:
-          switches: --recursive --verbose
+          switches: -a --delete --itemize-changes
           path: dist/
           remote_path: ${{ secrets.PR_DEPLOY_PATH }}/tool/
           remote_host: ${{ secrets.PR_DEPLOY_HOST }}
           remote_port: ${{ secrets.PR_DEPLOY_PORT }}
           remote_user: ${{ secrets.PR_DEPLOY_USER }}
           remote_key:  ${{ secrets.PR_DEPLOY_KEY }}
+
+      # A green deploy means the served bytes match this build, not merely that
+      # rsync exited 0. Query-bust so a cached old file cannot satisfy the gate.
+      - name: Verify the served build matches staging
+        run: |
+          for f in a/main.js a/parse.js a/raster-range.js; do
+            curl -fsS "https://test.energyaccessexplorer.org/tool/$f?verify=$GITHUB_SHA" -o /tmp/served
+            cmp "dist/$f" /tmp/served || {
+              echo "::error::staging is not served: $f differs from the build"
+              exit 1
+            }
+          done

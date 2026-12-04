@@ -1,12 +1,17 @@
-name: TRUNK TEST DEPLOY
+# The test server's own build, at /tool: staging is what test serves. A ticket
+# deploy writes its own directory beside it and is not affected.
+name: STAGING TEST DEPLOY
 
 on:
   push:
-    branches: [ trunk ]
+    branches: [ staging ]
 
 jobs:
   build-deploy:
     runs-on: ubuntu-latest
+
+    # The Supabase project this branch builds against.
+    environment: staging
 
     steps:
       - uses: actions/checkout@v5
@@ -16,6 +21,13 @@ jobs:
           sudo apt-get install -y bmake curl jq
           sudo npm install -g typescript@5.9.3
 
+      - name: Check the staging environment
+        run: |
+          test -n "${{ vars.SUPABASE_URL }}" && test -n "${{ vars.SUPABASE_ANON_KEY }}" || {
+            echo "::error::the staging environment needs the variables SUPABASE_URL and SUPABASE_ANON_KEY"
+            exit 1
+          }
+
       - name: Build .env
         run: |
           printf '{{define "base"}}{{end}}' > views/base.tmpl
@@ -24,8 +36,8 @@ jobs:
           	DOMAIN = "${{ vars.DOMAIN }}"
           	WORLD = "${{ vars.WORLD_URL }}"
           	TITLE = "${{ vars.TITLE }}"
-          	API_URL = "${{ vars.API_URL }}"
-          	STORAGE_URL = "${{ vars.STORAGE_URL }}"
+          	SUPABASE_URL = "${{ vars.SUPABASE_URL }}"
+          	SUPABASE_ANON_KEY = "${{ vars.SUPABASE_ANON_KEY }}"
           	MAPBOX_TOKEN = "${{ vars.MAPBOX_TOKEN }}"
           	MAPBOX_THEME = "${{ vars.MAPBOX_THEME }}"
           EOF
@@ -42,14 +54,14 @@ jobs:
           port:     ${{ secrets.PR_DEPLOY_PORT }}
           key:      ${{ secrets.PR_DEPLOY_KEY }}
           script:   |
-            mkdir -p ${{ secrets.PR_DEPLOY_PATH }}/trunk/tool
+            mkdir -p ${{ secrets.PR_DEPLOY_PATH }}/main/tool
 
       - name: Deploy the thing
         uses: burnett01/rsync-deployments@7.1.0
         with:
           switches: --recursive --verbose
           path: dist/
-          remote_path: ${{ secrets.PR_DEPLOY_PATH }}/trunk/tool/
+          remote_path: ${{ secrets.PR_DEPLOY_PATH }}/main/tool/
           remote_host: ${{ secrets.PR_DEPLOY_HOST }}
           remote_port: ${{ secrets.PR_DEPLOY_PORT }}
           remote_user: ${{ secrets.PR_DEPLOY_USER }}

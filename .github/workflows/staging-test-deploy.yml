@@ -67,10 +67,24 @@ jobs:
           remote_user: ${{ secrets.PR_DEPLOY_USER }}
           remote_key:  ${{ secrets.PR_DEPLOY_KEY }}
 
+      - name: Compare the deployed files on disk
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host:     ${{ secrets.PR_DEPLOY_HOST }}
+          username: ${{ secrets.PR_DEPLOY_USER }}
+          port:     ${{ secrets.PR_DEPLOY_PORT }}
+          key:      ${{ secrets.PR_DEPLOY_KEY }}
+          script:   |
+            id
+            stat -c '%U:%G %a %s %y %n' ${{ secrets.PR_DEPLOY_PATH }}/tool/a/main.js ${{ secrets.PR_DEPLOY_PATH }}/tool/a/parse.js
+            sha256sum ${{ secrets.PR_DEPLOY_PATH }}/tool/a/main.js ${{ secrets.PR_DEPLOY_PATH }}/tool/a/parse.js
+            grep -R -E 'open_file_cache|proxy_cache' /etc/nginx 2>/dev/null || true
+
       # A green deploy means the served bytes match this build, not merely that
       # rsync exited 0. Query-bust so a cached old file cannot satisfy the gate.
       - name: Verify the served build matches staging
         run: |
+          sha256sum dist/a/main.js dist/a/parse.js
           for f in a/main.js a/parse.js a/raster-range.js; do
             curl -fsS "https://test.energyaccessexplorer.org/tool/$f?verify=$GITHUB_SHA" -o /tmp/served
             cmp "dist/$f" /tmp/served || {

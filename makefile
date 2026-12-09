@@ -21,10 +21,12 @@ include .env
 # SUPABASE_URL = "https://ref.supabase.co"
 # SUPABASE_ANON_KEY = "sb_publishable_..."
 #
-# Supabase Auth, read by src/auth.js. The key is public by design; the
-# dev-server rewrites both values to the local gateway in local builds.
-SUPABASE_URL ?= "https://fjuzeptiewrqfxunivnu.supabase.co"
-SUPABASE_ANON_KEY ?= "sb_publishable_fyBFmd4Q_XsbecX6_9-h_w_1_EQz0lF"
+# Supabase Auth, read by src/auth.js. The key is public by design.
+# CI supplies both from variables; local builds set them in .env or the environment.
+SUPABASE_URL ?=
+SUPABASE_ANON_KEY ?=
+SUPABASE_URL := ${SUPABASE_URL:S/"//g}
+SUPABASE_ANON_KEY := ${SUPABASE_ANON_KEY:S/"//g}
 
 # The project's API, and its Storage for what the tool loads by path
 # (presets.csv), which migrate-infra's originals step copies there.
@@ -61,7 +63,10 @@ locales:
 clean:
 	@ rm -rf ${LIB} ${DIST} ${TS} ${BIN}/templates ${BIN}/locales
 
-build: deps templates locales build-translations ts build-a build-s build-m build-p
+check-supabase:
+	@ test -n "${SUPABASE_URL}" && test -n "${SUPABASE_ANON_KEY}" || { echo "SUPABASE_URL and SUPABASE_ANON_KEY must be set in .env or CI variables" >&2; exit 1; }
+
+build: check-supabase deps templates locales build-translations ts build-a build-s build-m build-p
 	@ ${BIN}/templates -template=index -output=${DIST}/index.html -json='{"env":"${env}"}'
 
 ts:
@@ -373,18 +378,17 @@ reconfig:
 	@ tmp="settings.tmp.json.$$$$" && \
 	printf "\n%s" "EAE['settings'] = " > "$$tmp" && \
 	echo '{}' \
-		| jq '.domain = ${DOMAIN}' \
+		| jq --arg supabase_url "${SUPABASE_URL}" --arg supabase_anon_key "${SUPABASE_ANON_KEY}" \
+		'.domain = ${DOMAIN} | .supabase_url = $$supabase_url | .supabase_anon_key = $$supabase_anon_key' \
 		| jq '.world = ${WORLD}' \
 		| jq '.title = ${TITLE}' \
 		| jq '.database = ${API_URL}' \
 		| jq '.storage = ${STORAGE_URL}' \
 		| jq '.mapbox_token = ${MAPBOX_TOKEN}' \
 		| jq '.mapbox_theme = ${MAPBOX_THEME}' \
-		| jq '.supabase_url = ${SUPABASE_URL}' \
-		| jq '.supabase_anon_key = ${SUPABASE_ANON_KEY}' \
 		| jq 'if ${DEPLOYMENT} == "" then . else .deployment = ${DEPLOYMENT} end' \
 		>> "$$tmp" && \
 	printf ';\n' >> "$$tmp" && \
 	mv "$$tmp" settings.tmp.json
 
-.PHONY: templates locales ts test
+.PHONY: check-supabase templates locales ts test

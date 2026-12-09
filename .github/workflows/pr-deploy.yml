@@ -26,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     # The Supabase project this branch builds against.
     environment: staging
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
 
     # The ticket is baked into the build's base path: one build per ticket.
     strategy:

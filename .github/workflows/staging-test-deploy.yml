@@ -12,6 +12,9 @@ jobs:
 
     # The Supabase project this branch builds against.
     environment: staging
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
 
     steps:
       - uses: actions/checkout@v5

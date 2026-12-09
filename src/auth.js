@@ -67,3 +67,28 @@ export function renew() {
 
 	return pending;
 };
+
+// Auth writes its emails in user_metadata.locale.
+export async function save_locale(locale) {
+	const s = settings();
+
+	if (!s['supabase_url'] || !access_token()) return;
+
+	const put = t => fetch(`${s['supabase_url']}/auth/v1/user`, {
+		"method":  'PUT',
+		"headers": {
+			"Content-Type":  'application/json',
+			"apikey":        s['supabase_anon_key'],
+			"Authorization": `Bearer ${t}`,
+		},
+		"body": JSON.stringify({ "data": { locale } }),
+	});
+
+	const r = await put(access_token());
+
+	// Auth answers an expired token with 403 bad_jwt.
+	if ((await r.json().catch(_ => ({}))).error_code === 'bad_jwt') {
+		const t = await renew();
+		if (t) await put(t);
+	}
+};

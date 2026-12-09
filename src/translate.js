@@ -1,5 +1,7 @@
 import bind from '../lib/bind.js';
 
+import { save_locale } from '../lib/auth.js';
+
 export function esc(str) {
 	return String(str)
 		.replace(/&/g, '&amp;')
@@ -220,9 +222,11 @@ export function initLocalePicker(locale) {
 			}
 		}
 
+		// Other tabs follow a change through .click(), which is not trusted.
 		item.onclick = e => {
 			e.preventDefault();
 			applyLocale(l);
+			if (e.isTrusted) save_locale(l).catch(reportError);
 		};
 		dropdown.append(item);
 	}

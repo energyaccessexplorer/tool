@@ -662,6 +662,16 @@
              target="_blank" data-t="dataset_info.learn_more">Learn More</a>
         </section>
 
+        <section bind-cond="contact-text">
+          <h3 data-t="dataset_info.contact">Contact</h3>
+          <a class="download-link"
+             bind-cond="contact-href"
+             bind-attr-href="contact-href"
+             bind="contact-text"></a>
+
+          <span bind-unless="contact-href" bind="contact-text"></span>
+        </section>
+
         <section bind-cond="sources">
           <h3 data-t="dataset_info.sources">Sources</h3>
           <pre class="description-text" bind="sources"></pre>

@@ -23,7 +23,7 @@ import {
 	actions as timeline_actions,
 } from './timeline-state.js';
 
-import { t, translateNode, translateDatasetName, translateDatasetAttribute } from './translate.js';
+import { t, esc, translateNode, translateDatasetName, translateDatasetAttribute } from './translate.js';
 
 import {
 	csv as parse_csv,
@@ -650,6 +650,15 @@ export default class DS {
 				});
 		} else {
 			const m = Object.assign({}, this.metadata, { "category-description": this.category.description });
+
+			// mailto: carries no display name, so the label and target are composed here.
+			const contact = m.contact;
+			const contact_email = m.contact_email;
+
+			m['contact-href'] = contact_email ? `mailto:${contact_email}` : null;
+			m['contact-text'] = (contact && contact_email)
+				? `${esc(contact)} &lt;${esc(contact_email)}&gt;`
+				: esc(contact || contact_email || '');
 
 			// Translate metadata fields if translations are available
 			for (const field of ['description', 'cautions', 'suggested_citation', 'sources', 'license', 'spatial_resolution', 'content_date', 'download_original_url', 'learn_more_url']) {

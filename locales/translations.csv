@@ -353,6 +353,7 @@ dataset_info.content_date,Date of Content,Date du contenu,内容日期
 dataset_info.publication_date,Date of Publication,Date de publication,发布日期
 dataset_info.download_from_source,Download from Source,Télécharger depuis la source,从来源下载
 dataset_info.learn_more,Learn More,En savoir plus,了解更多
+dataset_info.contact,Contact,Contact,联系方式
 left_panel.cards.card.settings_toggle_title,Hide/Show settings,Masquer/Afficher les paramètres,隐藏/显示设置
 left_panel.cards.card.remove_dataset_title,Remove dataset,Supprimer le jeu de données,删除数据集
 left_panel.output.tiff_download_title,Download TIFF image of the current analysis,Télécharger l'image TIFF de l'analyse actuelle,下载当前分析的 TIFF 图像

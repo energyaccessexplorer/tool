@@ -47,6 +47,7 @@ clean:
 
 build: deps templates locales build-translations ts build-a build-s build-m build-p
 	@ ${BIN}/templates -template=index -output=${DIST}/index.html -json='{"env":"${env}"}'
+	@ printf '{"legacy":true}\n' > ${DIST}/legacy.json
 
 ts:
 	@ ${TSC} -p .
@@ -90,6 +91,7 @@ build-m:
 		${JS}/translate.js \
 		${JS}/toast.js \
 		${JS}/m.js \
+		${JS}/legacy-watch.js \
 		${DIST}/m/
 
 	@ cat \
@@ -123,6 +125,7 @@ build-p:
 		${JS}/user.js \
 		${JS}/utils.js \
 		${JS}/p.js \
+		${JS}/legacy-watch.js \
 		${DIST}/p/
 
 	@ cat \
@@ -211,6 +214,7 @@ build-a:
 		${JS}/toast.js \
 		${JS}/filtered.js \
 		${JS}/a.js \
+		${JS}/legacy-watch.js \
 		${DIST}/a/
 
 	@ cat \
@@ -268,6 +272,7 @@ build-s:
 		${JS}/toast.js \
 		${JS}/s.js \
 		${JS}/translate.js \
+		${JS}/legacy-watch.js \
 		${DIST}/s/
 
 	@ cat \

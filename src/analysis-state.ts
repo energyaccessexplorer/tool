@@ -110,6 +110,16 @@ export function subscribe(fn: (state: AnalysisState) => void): () => void {
 	return states.subscribe(fn);
 };
 
+// Only the latest begun revision may publish an asynchronous view update.
+export function createRevisionGuard() {
+	let revision = 0;
+
+	return {
+		"begin":     () => ++revision,
+		"isCurrent": (candidate: number) => candidate === revision,
+	};
+}
+
 export interface ComputedPayload {
 	/** The state revision the computation was valid for (the staleness guard). */
 	readonly revision: number;

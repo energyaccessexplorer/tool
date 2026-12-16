@@ -5,6 +5,7 @@ import {
 	actions,
 	cell,
 	createAnalysisService,
+	createRevisionGuard,
 	foldNational,
 	foldValues,
 	resultKey,
@@ -571,6 +572,32 @@ describe('analysis-state: producer service', () => {
 		}
 
 		assert.ok(service.cacheSize() <= size);
+	});
+});
+
+describe('analysis-state: revision guard', () => {
+	it('lets only the latest asynchronous update publish', async () => {
+		const revisions = createRevisionGuard();
+		const published: string[] = [];
+		let finishOld: () => void = () => {};
+		const oldReady = new Promise<void>(resolve => { finishOld = resolve; });
+
+		const publish = async (revision: number, value: string, ready: Promise<void>) => {
+			await ready;
+			if (revisions.isCurrent(revision)) published.push(value);
+		};
+
+		const oldRevision = revisions.begin();
+		const oldUpdate = publish(oldRevision, 'old', oldReady);
+		const newRevision = revisions.begin();
+		await publish(newRevision, 'new', Promise.resolve());
+
+		finishOld();
+		await oldUpdate;
+
+		assert.deepEqual(published, ['new']);
+		assert.equal(revisions.isCurrent(oldRevision), false);
+		assert.equal(revisions.isCurrent(newRevision), true);
 	});
 });
 

@@ -546,7 +546,7 @@ export function division_names(raster_index) {
 		divisions
 			.map((division, i) => {
 				let tier_id = maybe(division, 'raster', 'data', raster_index);
-				if (tier_id === undefined) {
+				if (tier_id === null || tier_id === undefined) {
 					if (!tier_row_loaded) {
 						tier_row = find_tier_row(
 							maybe(DST.get('admin-tiers'), 'csv', 'data'),
@@ -753,8 +753,13 @@ function build_admin_row(item, analysis_name) {
 
 function get_sort_value(item, column, is_raster, analysis_name) {
 	if (column === "Priority score" || column === analysis_name) return item.priority;
-	if (column === "Longitude" && item.c) return item.c[0];
-	if (column === "Latitude" && item.c) return item.c[1];
+
+	if (column === "Longitude" || column === "Latitude") {
+		const c = item.c ?? (is_raster
+			? (item.c = raster_pixel_to_coordinates(item.i))
+			: null);
+		if (c) return c[column === "Longitude" ? 0 : 1];
+	}
 
 	const row = get_row(item, is_raster, analysis_name);
 	const value = row[column];

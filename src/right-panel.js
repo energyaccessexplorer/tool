@@ -38,6 +38,8 @@ import {
 	analysis_result,
 } from './analysis.ts';
 
+import { createRevisionGuard } from './analysis-state.js';
+
 import {
 	init as prioritization_tab_init,
 } from './right-panel-prioritization-tab.js';
@@ -76,6 +78,7 @@ const user_id = user_extract('id');
 let has_data = false;
 let was_busy = false;
 let locations_pending = false;
+const locations_revisions = createRevisionGuard();
 
 // The panel's whole visible state is a function of (busy, has_data, active
 // tab, active layers); nothing else may toggle these elements.
@@ -125,17 +128,22 @@ export function update_analysis(data) {
 
 function list_pending(pending) {
 	locations_pending = pending;
-	qs('#analysis-locations-section')?.classList.toggle('pending', pending);
+	const section = qs('#analysis-locations-section');
+	section?.classList.toggle('pending', pending);
+	section?.toggleAttribute('inert', pending);
 	render();
 }
 
 export async function graphs(raster) {
+	const revision = locations_revisions.begin();
+
 	// Card aggregates come from the analysis cell: OUTLINE_TIER's area 0 is the
 	// has_priority_score() analysed-area bucket, result.national.values the same
 	// layers over the whole geography with no analysis mask.
 	let summary;
 	try {
 		const result = await analysis_result(STATE.index, OUTLINE_TIER);
+		if (!locations_revisions.isCurrent(revision)) return;
 
 		const layer_data = layer_data_from_values(result.analysed.values);
 		const national_layer_data = layer_data_from_values(result.national.values);
@@ -144,7 +152,10 @@ export async function graphs(raster) {
 
 		// The summary keeps the analysis-window mask.
 		summary = await summary_analyse(raster, national_layer_data);
+		if (!locations_revisions.isCurrent(revision)) return;
 	} catch (e) {
+		if (!locations_revisions.isCurrent(revision)) return;
+		list_pending(false);
 		update_analysis(false);
 		throw e;
 	}
@@ -164,9 +175,10 @@ export async function graphs(raster) {
 	list_pending(true);
 	await after_paint();
 	try {
-		analysis_locations_panel_update();
+		if (locations_revisions.isCurrent(revision))
+			await analysis_locations_panel_update();
 	} finally {
-		list_pending(false);
+		if (locations_revisions.isCurrent(revision)) list_pending(false);
 	}
 };
 

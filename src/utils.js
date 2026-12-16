@@ -32,6 +32,18 @@ export async function self() {
 	sentry_set_user(SELF);
 };
 
+// Animation frames never run in a hidden tab, hence the bound.
+export function after_paint(timeout = 100) {
+	return new Promise(resolve => {
+		const bound = setTimeout(resolve, timeout);
+
+		requestAnimationFrame(() => setTimeout(() => {
+			clearTimeout(bound);
+			resolve();
+		}, 0));
+	});
+};
+
 export function uniform_split(n) {
 	return d3.range(0, 1.000000001, 1 / (n - 1));
 };

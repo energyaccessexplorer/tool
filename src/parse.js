@@ -183,7 +183,7 @@ function table_refresh() {
 };
 
 export function raster() {
-	async function run_it(blob) {
+	async function run_it(buffer) {
 		function draw(overrideid) {
 			const r = this.raster;
 
@@ -218,7 +218,7 @@ export function raster() {
 		};
 
 		if (!maybe(this.raster, 'data')) {
-			const tiff = await GeoTIFF.fromBlob(blob);
+			const tiff = await GeoTIFF.fromArrayBuffer(buffer);
 			const image = await tiff.getImage();
 			const rasters = await image.readRasters();
 
@@ -282,7 +282,9 @@ OUTLINE: ${OUTLINE.raster.width} × ${OUTLINE.raster.height}`);
 
 	let t;
 	if (maybe(this.raster, 'data')) t = Whatever;
-	else t = fetchcheck.call(this, this.raster.endpoint, "TIFF").then(r => r.blob());
+	// A Blob source reads every strip with its own asynchronous slice: seconds
+	// on a file of one-row strips.
+	else t = fetchcheck.call(this, this.raster.endpoint, "TIFF").then(r => r.arrayBuffer());
 
 	return t.then(b => run_it.call(this, b));
 };

@@ -5,6 +5,7 @@ import {
 } from './utils.js';
 
 import {
+	aggregation_band,
 	analysis_colorscale,
 	area_results,
 	aggregate_by_area,
@@ -488,11 +489,44 @@ function aggregate_point_values(division_raster: RasterData, dataset: AnalysisDa
 
 function aggregate_scalar_values(division_raster: RasterData, dataset: AnalysisDataset, area_ids: number[]) {
 	const agg_fn = dataset.category!.analysis?.aggregation ?? 'AVG';
-	const values_by_area = collect_values(dataset as AggregationDataset, division_raster, area_ids);
 
-	const has_csv_lookup = dataset.csv?.key != null;
+	if (dataset.csv?.key != null) {
+		const values_by_area = collect_values(dataset as AggregationDataset, division_raster, area_ids);
+		return area_results(values_by_area, area_ids, dataset as AggregationDataset, agg_fn, true);
+	}
 
-	return area_results(values_by_area, area_ids, dataset as AggregationDataset, agg_fn, has_csv_lookup);
+	// Accumulate in one pass: keeping every cell's value in per-area arrays is
+	// millions of numbers on the largest geographies for a sum and a count.
+	const band = aggregation_band(dataset as AggregationDataset);
+	const nodata = dataset.raster!.nodata;
+	const acc: Record<string, { sum: number; count: number }> = Object.fromEntries(
+		area_ids.map(id => [id, { "sum": 0, "count": 0 }]),
+	);
+
+	for (let i = 0; i < division_raster.length; i += 1) {
+		const area_id = division_raster[i] as number;
+		const value = band[i] as number;
+
+		if (area_id === -1 || value === nodata) continue;
+
+		const a = acc[area_id];
+		if (!a) continue;
+
+		a.sum += value;
+		a.count += 1;
+	}
+
+	return Object.fromEntries(
+		area_ids.map(id => {
+			const a = acc[id]!;
+			const has = a.count > 0;
+			return [id, {
+				"result": (has || agg_fn === 'SUM')
+					? { "type": 'scalar', "value": has ? (agg_fn === 'SUM' ? a.sum : a.sum / a.count) : 0 }
+					: null,
+			}];
+		}),
+	);
 }
 
 // ---------------------------------------------------------------------------

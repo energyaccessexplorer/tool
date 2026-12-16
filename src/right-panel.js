@@ -1,4 +1,4 @@
-import { copy_to_clipboard } from './utils.js';
+import { after_paint, copy_to_clipboard } from './utils.js';
 import { show_export_modal } from './export.js';
 import { t, translateNode } from './translate.js';
 
@@ -75,6 +75,7 @@ const user_id = user_extract('id');
 
 let has_data = false;
 let was_busy = false;
+let locations_pending = false;
 
 // The panel's whole visible state is a function of (busy, has_data, active
 // tab, active layers); nothing else may toggle these elements.
@@ -90,10 +91,14 @@ function render() {
 
 	const idle_with_data = !busy && has_data;
 
-	for (const id of ['#save-snapshot-button', '#share-snapshot-button', '#export-button']) {
+	for (const id of ['#save-snapshot-button', '#share-snapshot-button']) {
 		const button = qs(id);
 		if (button) button.disabled = !idle_with_data;
 	}
+
+	// The export reads the priority list.
+	const exp = qs('#export-button');
+	if (exp) exp.disabled = !idle_with_data || locations_pending;
 
 	qs('#analysis-loading-state').style.display = busy ? 'flex' : 'none';
 	qs('#analysis-blank-state').style.display = (!busy && !has_data) ? 'flex' : 'none';
@@ -115,6 +120,12 @@ export function update_analysis(data) {
 	has_data = data;
 
 	reset_selection();
+	render();
+}
+
+function list_pending(pending) {
+	locations_pending = pending;
+	qs('#analysis-locations-section')?.classList.toggle('pending', pending);
 	render();
 }
 
@@ -148,7 +159,15 @@ export async function graphs(raster) {
 	update_analysis(raster.some(v => v !== -1));
 
 	render_graphs(summary);
-	analysis_locations_panel_update();
+
+	// The priority list sorts every analysed cell: the shares paint first.
+	list_pending(true);
+	await after_paint();
+	try {
+		analysis_locations_panel_update();
+	} finally {
+		list_pending(false);
+	}
 };
 
 export function init() {

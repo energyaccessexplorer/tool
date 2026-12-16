@@ -3,6 +3,7 @@ import {
 	resolve_raster_value,
 	format_value_unit,
 	coordinates_to_raster_pixel,
+	raster_pixel_to_coordinates,
 	raster_reverse_crosswalk,
 } from './utils.js';
 
@@ -26,6 +27,7 @@ import { t, translateUnit, translateIndexName, translateDatasetName, translateDi
 
 const row_cache = new Map();
 let feature_indexes = null;
+let feature_indexes_by_id = null;
 
 const header_specs = new Map();
 
@@ -41,6 +43,7 @@ export function clear_row_cache() {
 	row_cache.clear();
 	header_specs.clear();
 	feature_indexes = null;
+	feature_indexes_by_id = null;
 }
 
 function dataset_header(name, unit, dataset_id) {
@@ -104,10 +107,17 @@ function get_feature_indexes() {
 	return feature_indexes;
 }
 
+function get_feature_indexes_by_id() {
+	if (!feature_indexes_by_id) {
+		feature_indexes_by_id = new Map(
+			get_feature_indexes().map(({ index, dataset }) => [dataset.id, index]),
+		);
+	}
+	return feature_indexes_by_id;
+}
+
 export function value_tree(raster_index, round = true) {
-	const indexes_by_id = new Map(
-		get_feature_indexes().map(({ index, dataset }) => [dataset.id, index]),
-	);
+	const indexes_by_id = get_feature_indexes_by_id();
 
 	return STATE.datasets.flatMap(dataset => {
 		if (dataset.category.name === 'boundaries'
@@ -529,17 +539,24 @@ function find_tier_row(csv, divisions, raster_index) {
 
 export function division_names(raster_index) {
 	const divisions = GEOGRAPHY.divisions.slice(1);
-	const tier_row = find_tier_row(
-		maybe(DST.get('admin-tiers'), 'csv', 'data'),
-		divisions,
-		raster_index,
-	);
+	let tier_row = null;
+	let tier_row_loaded = false;
 
 	return Object.fromEntries(
 		divisions
 			.map((division, i) => {
-				const raster_id = maybe(division, 'raster', 'data', raster_index);
-				const tier_id = raster_id ?? maybe(tier_row, `TIER${i + 1}`);
+				let tier_id = maybe(division, 'raster', 'data', raster_index);
+				if (tier_id === undefined) {
+					if (!tier_row_loaded) {
+						tier_row = find_tier_row(
+							maybe(DST.get('admin-tiers'), 'csv', 'data'),
+							divisions,
+							raster_index,
+						);
+						tier_row_loaded = true;
+					}
+					tier_id = maybe(tier_row, `TIER${i + 1}`);
+				}
 				return [translateDivisionName(window.LOCALE, division.name), maybe(division, 'csv', 'table', tier_id)];
 			})
 			.filter(([, name]) => name),
@@ -663,19 +680,21 @@ export function get_timeline_raster_table_data(pixel_index) {
 }
 
 function build_raster_row(item, analysis_name, round) {
+	const c = item.c ?? (item.c = raster_pixel_to_coordinates(item.i));
+
 	if (item._variant !== undefined) {
 		const [fields, props] = get_timeline_raster_table_data(item.i);
 		return {
-			"Longitude": item.c[0].toFixed(5),
-			"Latitude":  item.c[1].toFixed(5),
+			"Longitude": c[0].toFixed(5),
+			"Latitude":  c[1].toFixed(5),
 			...Object.fromEntries(fields.map(([key, label]) => [label, props[key]])),
 			...division_names(item.i),
 		};
 	}
 
 	return {
-		"Longitude": item.c[0].toFixed(5),
-		"Latitude":  item.c[1].toFixed(5),
+		"Longitude": c[0].toFixed(5),
+		"Latitude":  c[1].toFixed(5),
 		...priority_entries(item, analysis_name),
 		...flatten_value_tree(value_tree(item.i, round)),
 		...division_names(item.i),
@@ -845,15 +864,4 @@ export function* generate_rows(results, is_raster, analysis_name, start = 0, cou
 	}
 }
 
-export async function precompute_rows(results, is_raster, analysis_name, signal) {
-	let last_yield = performance.now();
-	for (const item of results) {
-		if (signal?.aborted) return;
-		get_row(item, is_raster, analysis_name);
-		if (performance.now() - last_yield > 16) {
-			await new Promise(r => setTimeout(r, 0));
-			last_yield = performance.now();
-		}
-	}
-}
 

@@ -30,7 +30,6 @@ import {
 } from './modal-table-high-priority-areas.js';
 
 import {
-	precompute_rows,
 	clear_row_cache,
 	vector_feature_name,
 	dataset_unit,
@@ -83,20 +82,48 @@ function format_area_type(variant) {
 	}
 }
 
-let _precompute_controller = null;
-
 function set_trend_location(location) {
 	timeline_actions.setTrendLocation(timeline_cell(), location);
 	qs('.timeline-trend-lines')?.scrollIntoView({ "behavior": "smooth", "block": "start" });
 };
 
 // The rows the CSV export covers: every area, not just the priority subset the
-// list paginates (EAE-501). Rebuilt with the list from the same analysis raster.
-let exportResults = [];
+// list paginates (EAE-501). Built on demand: for a large geography this is
+// millions of rows the user may never export.
+let exportResults = null;
+
+function score_of(item) {
+	return item.priority ? Math.round((item.priority).toFixed(2) * 100) : "";
+}
+
+// results are sorted by priority descending, so a rounded score's items are
+// contiguous; count them without walking the whole set on every page render.
+function count_of_score(results, score) {
+	const wanted = Number(score);
+
+	let lo = 0;
+	let hi = results.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (score_of(results[mid]) > wanted) lo = mid + 1;
+		else hi = mid;
+	}
+
+	const start = lo;
+	hi = results.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (score_of(results[mid]) >= wanted) lo = mid + 1;
+		else hi = mid;
+	}
+
+	return lo - start;
+}
 
 function raster_item(p) {
-	const pi3 = (p.c).map(c => +c.toFixed(3));
-	const score = (p.priority ? Math.round((p.priority).toFixed(2) * 100) : "");
+	const c = p.c ?? (p.c = raster_pixel_to_coordinates(p.i));
+	const pi3 = c.map(x => +x.toFixed(3));
+	const score = score_of(p);
 
 	const template = tmpl('#location-item-template');
 	const el = template.firstElementChild;
@@ -109,7 +136,7 @@ function raster_item(p) {
 	el.setAttribute('data-score', score);
 	el.onclick = () => {
 		if (p._variant !== undefined) set_trend_location({ "pixel": p.i, "label": `[${pi3.join(", ")}]` });
-		zoom(p, () => show_location_info(p.c, get_map_position(p.c), true));
+		zoom(p, () => show_location_info(c, get_map_position(c), true));
 	};
 
 	const locationName = qs('.location-name', el);
@@ -118,7 +145,7 @@ function raster_item(p) {
 	if (vectorName) {
 		locationName.textContent = vectorName;
 	} else {
-		mapbox_coords_search_pois({ "coords": p.c, "limit": 1 })
+		mapbox_coords_search_pois({ "coords": c, "limit": 1 })
 			.then(r => locationName.textContent = maybe(r, 0, 'name') || t(window.LOCALE, 'right_panel.high_priority.unknown_location'));
 	}
 
@@ -264,14 +291,6 @@ export function create_paginated_list(container) {
 			// same raster_item() rows, no score-grouping header.
 			pageResults.forEach(item => ul.append(raster_item(item)));
 		} else if (isRaster) {
-			const score_of = item => item.priority ? Math.round((item.priority).toFixed(2) * 100) : "";
-
-			const scoreCounts = {};
-			state.allResults.forEach(item => {
-				const score = score_of(item);
-				scoreCounts[score] = (scoreCounts[score] || 0) + 1;
-			});
-
 			const groups = pageResults.reduce((acc, item) => {
 				const score = score_of(item);
 				(acc[score] ??= []).push(item);
@@ -283,7 +302,8 @@ export function create_paginated_list(container) {
 				const group = template.firstElementChild;
 				group.setAttribute('data-score', score);
 
-				const areaCount = t(window.LOCALE, scoreCounts[score] === 1 ? 'right_panel.high_priority.area_count_one' : 'right_panel.high_priority.area_count_other', { "count": scoreCounts[score] });
+				const count = count_of_score(state.allResults, score);
+				const areaCount = t(window.LOCALE, count === 1 ? 'right_panel.high_priority.area_count_one' : 'right_panel.high_priority.area_count_other', { "count": count });
 				bind(template, {
 					"score-text": t(window.LOCALE, 'right_panel.high_priority.priority_score', { score }),
 					"area-count": areaCount,
@@ -340,7 +360,6 @@ async function get_division_results(variant, { all = false } = {}) {
 };
 
 export async function update() {
-	if (_precompute_controller) _precompute_controller.abort();
 	clear_row_cache();
 
 	const section = qs('#right-panel #analysis-locations-section');
@@ -351,10 +370,7 @@ export async function update() {
 	const sorted = results.sort((a, b) => b.priority - a.priority);
 
 	locations_list.setResults(sorted);
-
-	exportResults = isRaster
-		? all_areas_points(sorted)
-		: await get_division_results(STATE.variant, { "all": true });
+	exportResults = isRaster ? null : await get_division_results(STATE.variant, { "all": true });
 
 	if (!sorted.length) {
 		section.setAttribute('collapsed', '');
@@ -363,10 +379,6 @@ export async function update() {
 	}
 
 	locations_list.render();
-
-	_precompute_controller = new AbortController();
-	const analysis_name = translateIndexName(window.LOCALE, STATE.index);
-	precompute_rows(sorted, isRaster, analysis_name, _precompute_controller.signal);
 };
 
 export function get_locations_results() {
@@ -376,6 +388,11 @@ export function get_locations_results() {
 // The all-areas row set the CSV export downloads. The on-screen list and the
 // PowerPoint report keep using get_locations_results().
 export function get_export_results() {
+	if (exportResults === null) {
+		const results = get_locations_results();
+		exportResults = results.length ? all_areas_points(results) : [];
+	}
+
 	return exportResults;
 }
 
@@ -394,18 +411,14 @@ export function init() {
 async function all_points() {
 	// The memoised run() cells — a read, no re-run and no repaint.
 	const a = await analysis_cells(STATE.index);
+	const points = [];
 
-	const points = a.raster.reduce((t,v,i) => {
-		if (has_priority_score(v)) {
-			t.push({i,v});
-		}
+	for (let i = 0; i < a.raster.length; i++) {
+		const v = a.raster[i];
+		if (has_priority_score(v)) points.push({ "priority": v, "i": i });
+	}
 
-		return t;
-	}, []);
-
-	return points
-		.sort((a, b) => b.v - a.v)
-		.map(t => ({ "priority": t.v, "i": t.i, "c": raster_pixel_to_coordinates(t.i) }));
+	return points;
 };
 
 // One bit per outline cell: does any exported dataset carry a value there?
@@ -443,17 +456,16 @@ function all_areas_points(priority_points) {
 	const covered = dataset_coverage();
 
 	const rows = [];
-	const seen = new Set();
 
 	for (const point of priority_points) {
 		if (outline[point.i] === nodata) continue;
 		rows.push(point);
-		seen.add(point.i);
+		covered[point.i] = 0;
 	}
 
 	for (let i = 0; i < outline.length; i++) {
-		if (outline[i] === nodata || seen.has(i) || !covered[i]) continue;
-		rows.push({ "i": i, "c": raster_pixel_to_coordinates(i) });
+		if (outline[i] === nodata || !covered[i]) continue;
+		rows.push({ "i": i });
 	}
 
 	return rows;

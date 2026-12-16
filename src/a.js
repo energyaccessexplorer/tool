@@ -9,6 +9,7 @@ import {
 	super_error,
 	bi_icon,
 	self,
+	after_paint,
 } from './utils.js';
 
 import {
@@ -648,9 +649,6 @@ async function reload_analysis(k) {
 		await analysis_result(index, variant);
 	}
 
-	// The recompute is not over until the panel has its results.
-	const graphs = right_panel_graphs(a.raster).catch(err => console.error(err));
-
 	indexes_list();
 
 	if (GEOGRAPHY.timeline) timeline_lines_update();
@@ -678,7 +676,12 @@ async function reload_analysis(k) {
 
 	output_visibility();
 
-	await graphs;
+	// The panel's aggregates and lists hold the main thread for a while on a
+	// large geography: the map paints its result first.
+	await after_paint();
+
+	// The recompute is not over until the panel has its results.
+	await right_panel_graphs(a.raster).catch(err => console.error(err));
 };
 
 export function clean() {

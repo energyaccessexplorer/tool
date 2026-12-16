@@ -12,6 +12,8 @@ import {
 	analysis_result,
 } from './analysis.ts';
 
+import { createRevisionGuard } from './analysis-state.js';
+
 import {
 	aggregation_band,
 	has_priority_score,
@@ -56,6 +58,8 @@ import { translateNode, t, translateIndexName, replayable } from './translate.js
 import { actions as timeline_actions, cell as timeline_cell } from './timeline-state.js';
 
 function view_all_locations() {
+	if (update_pending) return;
+
 	const area_type_str = area_type(STATE.variant);
 	const analysis_name = translateIndexName(window.LOCALE, STATE.index);
 	const results = locations_list.getResults();
@@ -91,6 +95,8 @@ function set_trend_location(location) {
 // list paginates (EAE-501). Built on demand: for a large geography this is
 // millions of rows the user may never export.
 let exportResults = null;
+const update_revisions = createRevisionGuard();
+let update_pending = false;
 
 function score_of(item) {
 	return item.priority ? Math.round((item.priority).toFixed(2) * 100) : "";
@@ -360,25 +366,30 @@ async function get_division_results(variant, { all = false } = {}) {
 };
 
 export async function update() {
-	clear_row_cache();
+	const revision = update_revisions.begin();
+	update_pending = true;
 
-	const section = qs('#right-panel #analysis-locations-section');
-	if (!section) return;
+	try {
+		clear_row_cache();
 
-	const isRaster = STATE.variant === 'raster';
-	const results = isRaster ? await all_points() : await get_division_results(STATE.variant);
-	const sorted = results.sort((a, b) => b.priority - a.priority);
+		const section = qs('#right-panel #analysis-locations-section');
+		if (!section) return;
 
-	locations_list.setResults(sorted);
-	exportResults = isRaster ? null : await get_division_results(STATE.variant, { "all": true });
+		const isRaster = STATE.variant === 'raster';
+		const results = isRaster ? await all_points() : await get_division_results(STATE.variant);
+		const sorted = results.sort((a, b) => b.priority - a.priority);
+		const nextExportResults = isRaster ? null : await get_division_results(STATE.variant, { "all": true });
 
-	if (!sorted.length) {
-		section.setAttribute('collapsed', '');
+		// Publish the list and its export together, and only for the latest call.
+		if (!update_revisions.isCurrent(revision)) return;
+		locations_list.setResults(sorted);
+		exportResults = nextExportResults;
+
+		if (!sorted.length) section.setAttribute('collapsed', '');
 		locations_list.render();
-		return;
+	} finally {
+		if (update_revisions.isCurrent(revision)) update_pending = false;
 	}
-
-	locations_list.render();
 };
 
 export function get_locations_results() {
